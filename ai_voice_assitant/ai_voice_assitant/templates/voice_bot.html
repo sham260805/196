@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RMK Medical - Voice Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .pulse-ring {
+            animation: pulseRing 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.8); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.5; }
+            100% { transform: scale(0.8); opacity: 1; }
+        }
+        .listening-wave {
+            animation: wave 1s ease-in-out infinite;
+        }
+        @keyframes wave {
+            0%, 100% { height: 20px; }
+            50% { height: 50px; }
+        }
+        .card-enter {
+            animation: cardSlideIn 0.5s ease-out;
+        }
+        @keyframes cardSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .doctor-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.3);
+        }
+        .time-slot:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 min-h-screen">
+    <!-- Header -->
+    <nav class="bg-white/80 backdrop-blur-md shadow-lg border-b border-indigo-100">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-12 h-12 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+                    <i class="fas fa-hospital text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">RMK Medical College</h1>
+                    <p class="text-xs text-gray-600">Kattankulathur, Chengalpattu</p>
+                </div>
+            </div>
+            <a href="/" class="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-2 rounded-xl transition duration-300 shadow-lg">
+                <i class="fas fa-home mr-2"></i>Home
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-5xl mx-auto">
+            
+            <!-- Voice Assistant Avatar & Status -->
+            <div class="text-center mb-8">
+                <div class="relative inline-block">
+                    <!-- Pulse Ring -->
+                    <div id="pulseRing" class="absolute inset-0 bg-gradient-to-br from-indigo-400 to-purple-400 rounded-full pulse-ring opacity-30"></div>
+                    
+                    <!-- Avatar -->
+                    <div id="avatar" class="relative w-32 h-32 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-full flex items-center justify-center shadow-2xl cursor-pointer transition-all duration-300 hover:scale-110">
+                        <i class="fas fa-microphone text-white text-5xl"></i>
+                    </div>
+                </div>
+                
+                <!-- Status Text -->
+                <h2 id="statusText" class="text-3xl font-bold text-gray-800 mt-6 mb-2">Click to Start</h2>
+                <p id="subStatusText" class="text-gray-600 text-lg">Speak naturally to book your appointment</p>
+                
+                <!-- Listening Indicator -->
+                <div id="listeningIndicator" class="flex justify-center items-end space-x-2 mt-6" style="display: none;">
+                    <div class="w-2 bg-indigo-500 rounded-full listening-wave" style="animation-delay: 0s;"></div>
+                    <div class="w-2 bg-indigo-500 rounded-full listening-wave" style="animation-delay: 0.1s;"></div>
+                    <div class="w-2 bg-purple-500 rounded-full listening-wave" style="animation-delay: 0.2s;"></div>
+                    <div class="w-2 bg-purple-500 rounded-full listening-wave" style="animation-delay: 0.3s;"></div>
+                    <div class="w-2 bg-pink-500 rounded-full listening-wave" style="animation-delay: 0.4s;"></div>
+                </div>
+
+                <!-- Transcript Display -->
+                <div id="transcriptBox" class="mt-6 bg-white/80 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-lg max-w-2xl mx-auto" style="display: none;">
+                    <p class="text-sm text-gray-500 mb-1">You said:</p>
+                    <p id="transcriptText" class="text-lg text-gray-800 font-medium"></p>
+                </div>
+            </div>
+
+            <!-- AI Response Card -->
+            <div id="responseCard" class="bg-white rounded-2xl shadow-2xl p-8 mb-6 card-enter" style="display: none;">
+                <div class="flex items-start space-x-4">
+                    <div class="w-12 h-12 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+                        <i class="fas fa-robot text-indigo-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">Sophia says:</h3>
+                        <p id="responseText" class="text-gray-700 text-lg leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doctor Selection Cards -->
+            <div id="doctorSection" class="mb-8" style="display: none;">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4 text-center">Select Your Doctor</h3>
+                <p class="text-center text-gray-600 mb-6">Click a card or say the doctor's name</p>
+                <div id="doctorCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            <!-- Date Selection -->
+            <div id="dateSection" class="mb-8" style="display: none;">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4 text-center">Select Appointment Date</h3>
+                <p class="text-center text-gray-600 mb-6">Click a date or say it aloud</p>
+                <div id="dateCards" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-5xl mx-auto"></div>
+            </div>
+
+            <!-- Time Slot Selection -->
+            <div id="timeSlotSection" class="mb-8" style="display: none;">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4 text-center">Choose Your Time Slot</h3>
+                <p class="text-center text-gray-600 mb-6">Click a time or say it aloud</p>
+                <div id="timeSlots" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 max-w-4xl mx-auto"></div>
+            </div>
+
+            <!-- Confirmation Message -->
+            <div id="confirmationCard" class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-2xl p-8 text-center card-enter" style="display: none;">
+                <div class="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-check text-white text-4xl"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-gray-800 mb-2">Appointment Confirmed!</h3>
+                <p id="confirmationText" class="text-gray-700 text-lg"></p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const avatar = document.getElementById('avatar');
+        const pulseRing = document.getElementById('pulseRing');
+        const statusText = document.getElementById('statusText');
+        const subStatusText = document.getElementById('subStatusText');
+        const listeningIndicator = document.getElementById('listeningIndicator');
+        const transcriptBox = document.getElementById('transcriptBox');
+        const transcriptText = document.getElementById('transcriptText');
+        const responseCard = document.getElementById('responseCard');
+        const responseText = document.getElementById('responseText');
+        const doctorSection = document.getElementById('doctorSection');
+        const doctorCards = document.getElementById('doctorCards');
+        const dateSection = document.getElementById('dateSection');
+        const dateCards = document.getElementById('dateCards');
+        const timeSlotSection = document.getElementById('timeSlotSection');
+        const timeSlots = document.getElementById('timeSlots');
+        const confirmationCard = document.getElementById('confirmationCard');
+        const confirmationText = document.getElementById('confirmationText');
+
+        // State
+        let recognition;
+        let isActive = false;
+        let isListening = false;
+        let sessionStarted = false;
+        let isSpeaking = false;            // TTS guard
+        let gotUserInput = false;          // Has valid user input been captured for current question?
+        let listeningDeadline = 0;         // Timestamp until which we must keep listening (>=7s)
+        const MIN_LISTEN_MS = 7000;        // 7 seconds minimum listening window
+
+        // Initialize Speech Recognition
+        function initSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'en-US';
+
+                recognition.onstart = function() {
+                    isListening = true;
+                    listeningIndicator.style.display = 'flex';
+                    avatar.innerHTML = '<i class="fas fa-microphone-alt text-white text-5xl"></i>';
+                    avatar.classList.add('scale-110');
+                };
+
+                recognition.onresult = function(event) {
+                    // Ignore any recognition while TTS is speaking
+                    if (isSpeaking) return;
+
+                    // Prefer final result
+                    let finalTranscript = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            finalTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    const transcript = finalTranscript || event.results[0][0].transcript || '';
+                    if (!transcript.trim()) return;
+
+                    gotUserInput = true;
+                    recognition.stop();
+                    showTranscript(transcript);
+                    processVoiceInput(transcript.trim());
+                };
+
+                recognition.onerror = function(event) {
+                    console.error('Speech error:', event.error);
+                    if (event.error !== 'no-speech' && isActive) {
+                        setTimeout(() => startListening(), 1000);
+                    }
+                };
+
+                recognition.onend = function() {
+                    isListening = false;
+                    listeningIndicator.style.display = 'none';
+                    avatar.innerHTML = '<i class="fas fa-microphone text-white text-5xl"></i>';
+                    avatar.classList.remove('scale-110');
+
+                    if (!isActive) return;
+                    // If we haven't captured input and we're still within the 7s window, restart
+                    const now = Date.now();
+                    if (!gotUserInput && now < listeningDeadline && !isSpeaking) {
+                        setTimeout(() => startListening(), 500);
+                    } else if (!gotUserInput && !isSpeaking) {
+                        // 7s window elapsed without input: gently reprompt and start a new 7s window
+                        const reprompt = 'I did not catch that. Please say it again.';
+                        showResponse(reprompt);
+                        speakText(reprompt);
+                    }
+                };
+            } else {
+                alert('Speech recognition not supported. Please use Chrome, Edge, or Safari.');
+            }
+        }
+
+        // Start Session
+        async function startSession() {
+            if (!sessionStarted) {
+                try {
+                    const response = await fetch('/api/voice/start', { method: 'POST' });
+                    const data = await response.json();
+                    showResponse(data.response);
+                    speakText(data.response);
+                    sessionStarted = true;
+                    isActive = true;
+                    statusText.textContent = 'Listening...';
+                    subStatusText.textContent = 'Speak naturally';
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            }
+        }
+
+        // Start listening
+        function startListening() {
+            // CRITICAL: Never start listening while bot is speaking
+            if (isSpeaking) {
+                console.log('Blocked: Cannot listen while speaking');
+                return;
+            }
+            if (recognition && isActive && !isListening) {
+                try {
+                    recognition.start();
+                    console.log('Listening started');
+                } catch (error) {
+                    console.error('Recognition error:', error);
+                }
+            }
+        }
+
+        // Begin a new user listening cycle with a minimum 7s window
+        function beginListeningCycle() {
+            gotUserInput = false;
+            listeningDeadline = Date.now() + MIN_LISTEN_MS;
+            // Wait longer to ensure TTS is completely finished and audio buffer is clear
+            setTimeout(() => {
+                if (!isSpeaking) {
+                    startListening();
+                }
+            }, 800);
+        }
+
+        // Show Transcript
+        function showTranscript(text) {
+            transcriptText.textContent = text;
+            transcriptBox.style.display = 'block';
+            setTimeout(() => {
+                transcriptBox.style.display = 'none';
+            }, 3000);
+        }
+
+        // Show Response
+        function showResponse(text) {
+            responseText.textContent = text;
+            responseCard.style.display = 'block';
+        }
+
+        // Process Voice Input
+        async function processVoiceInput(message) {
+            try {
+                const response = await fetch('/api/voice/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    showResponse('Error: ' + data.error);
+                    speakText(data.error);
+                } else {
+                    showResponse(data.response);
+                    speakText(data.response);
+
+                    // Show doctor cards
+                    if (data.show_doctor_cards && data.doctors) {
+                        showDoctorCards(data.doctors);
+                    }
+
+                    // Show date picker when backend asks for it
+                    if (data.show_date_picker && data.dates) {
+                        // Hide doctor cards if visible
+                        doctorSection.style.display = 'none';
+                        showDatePicker(data.dates);
+                    }
+
+                    // Show time slots when backend asks for it
+                    if (data.show_time_slots) {
+                        // Hide date picker if visible
+                        dateSection.style.display = 'none';
+                        const slots = Array.isArray(data.time_slots) && data.time_slots.length ? data.time_slots : null;
+                        showTimeSlots(slots);
+                    }
+
+                    // Check completion
+                    if (data.completed) {
+                        isActive = false;
+                        showConfirmation(data.response);
+                        return;
+                    }
+
+                    // Prepare to capture user input with a guaranteed 7s window
+                    beginListeningCycle();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showResponse('Network error. Please try again.');
+            }
+        }
+
+        // Show Doctor Cards
+        function showDoctorCards(doctors) {
+            doctorCards.innerHTML = '';
+            doctors.forEach(doctor => {
+                const card = document.createElement('div');
+                card.className = 'doctor-card bg-gradient-to-br from-white to-indigo-50 border-2 border-indigo-200 rounded-2xl p-6 cursor-pointer transition-all duration-300 hover:border-indigo-400 shadow-lg card-enter';
+                card.innerHTML = `
+                    <div class="text-center">
+                        <div class="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                            <i class="fas fa-user-md text-white text-3xl"></i>
+                        </div>
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">${doctor.name}</h4>
+                        <p class="text-indigo-600 font-medium">${doctor.specialty}</p>
+                    </div>
+                `;
+                card.onclick = () => selectDoctor(doctor.name);
+                doctorCards.appendChild(card);
+            });
+            doctorSection.style.display = 'block';
+            responseCard.style.display = 'none';
+        }
+
+        // Select Doctor
+        function selectDoctor(name) {
+            doctorSection.style.display = 'none';
+            showTranscript(name);
+            processVoiceInput(name);
+        }
+
+        // Show Date Picker
+        function showDatePicker(dates) {
+            dateCards.innerHTML = '';
+            dates.forEach(dateObj => {
+                const card = document.createElement('div');
+                card.className = 'bg-gradient-to-br from-white to-purple-50 border-2 border-purple-200 rounded-2xl p-6 cursor-pointer transition-all duration-300 hover:border-purple-400 hover:scale-105 shadow-lg card-enter text-center';
+                card.innerHTML = `
+                    <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-600 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg">
+                        <i class="fas fa-calendar-day text-white text-2xl"></i>
+                    </div>
+                    <h4 class="text-lg font-bold text-gray-800 mb-1">${dateObj.display}</h4>
+                    <p class="text-purple-600 text-sm font-medium">${dateObj.date}</p>
+                `;
+                card.onclick = () => selectDate(dateObj.display);
+                dateCards.appendChild(card);
+            });
+            dateSection.style.display = 'block';
+            responseCard.style.display = 'none';
+        }
+
+        // Select Date
+        function selectDate(date) {
+            dateSection.style.display = 'none';
+            showTranscript(date);
+            processVoiceInput(date);
+        }
+
+        // Show Time Slots
+        function showTimeSlots(slotsFromServer) {
+            const defaultSlots = [
+                '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
+                '11:00 AM', '11:30 AM', '2:00 PM', '2:30 PM',
+                '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'
+            ];
+            const slots = Array.isArray(slotsFromServer) && slotsFromServer.length ? slotsFromServer : defaultSlots;
+
+            timeSlots.innerHTML = '';
+            slots.forEach(slot => {
+                const button = document.createElement('button');
+                button.className = 'time-slot bg-white border-2 border-indigo-300 hover:border-indigo-500 hover:bg-indigo-50 text-gray-800 px-6 py-4 rounded-xl transition-all duration-300 font-semibold shadow-md card-enter';
+                button.textContent = slot;
+                button.onclick = () => selectTimeSlot(slot);
+                timeSlots.appendChild(button);
+            });
+            timeSlotSection.style.display = 'block';
+            responseCard.style.display = 'none';
+        }
+
+        // Select Time Slot
+        function selectTimeSlot(slot) {
+            timeSlotSection.style.display = 'none';
+            showTranscript(slot);
+            processVoiceInput(slot);
+        }
+
+        // Show Confirmation
+        function showConfirmation(message) {
+            confirmationText.textContent = message;
+            confirmationCard.style.display = 'block';
+            responseCard.style.display = 'none';
+            statusText.textContent = 'All Done!';
+            subStatusText.textContent = 'Your appointment is confirmed';
+            pulseRing.style.display = 'none';
+        }
+
+        // Text-to-Speech
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                // Stop any active recognition immediately
+                if (recognition && isListening) {
+                    recognition.stop();
+                }
+                
+                speechSynthesis.cancel();
+                isSpeaking = true;
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1.1;
+                utterance.volume = 0.9;
+                
+                utterance.onstart = function() { 
+                    isSpeaking = true;
+                    console.log('TTS started - mic blocked');
+                };
+                
+                utterance.onend = function() {
+                    console.log('TTS ended - waiting before listening');
+                    // Add extra delay to ensure audio buffer is clear
+                    setTimeout(() => {
+                        isSpeaking = false;
+                        if (isActive) {
+                            // After TTS, start the 7s listening window
+                            beginListeningCycle();
+                        }
+                    }, 500);
+                };
+                
+                utterance.onerror = function() {
+                    isSpeaking = false;
+                };
+                
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Avatar Click
+        avatar.onclick = function() {
+            if (!isActive) {
+                startSession();
+            }
+        };
+
+        // Initialize
+        window.onload = function() {
+            initSpeechRecognition();
+        };
+    </script>
+</body>
+</html>

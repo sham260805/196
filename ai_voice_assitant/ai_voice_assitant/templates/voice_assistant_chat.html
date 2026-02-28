@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RMK Medical - AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .chat-container {
+            height: calc(100vh - 200px);
+            max-height: 700px;
+        }
+        .message-enter {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .doctor-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .time-slot:hover {
+            transform: scale(1.05);
+        }
+        .pulse-dot {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Header -->
+    <nav class="bg-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
+                    <i class="fas fa-hospital text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800">RMK Medical College</h1>
+                    <p class="text-xs text-gray-500">Kattankulathur, Chengalpattu</p>
+                </div>
+            </div>
+            <a href="/" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition duration-300">
+                <i class="fas fa-arrow-left mr-2"></i>Home
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Chat Interface -->
+    <div class="container mx-auto px-4 py-6">
+        <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+            <!-- Chat Header -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-nurse text-indigo-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-white font-semibold text-lg">Sophia</h3>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-2 h-2 bg-green-400 rounded-full pulse-dot"></div>
+                                <p class="text-white text-sm opacity-90">AI Medical Assistant</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="voiceToggle" class="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition duration-300">
+                        <i class="fas fa-microphone mr-2"></i>Voice
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Messages -->
+            <div id="chatMessages" class="chat-container overflow-y-auto p-6 space-y-4 bg-gray-50">
+                <!-- Welcome Message -->
+                <div class="flex items-start space-x-3 message-enter">
+                    <div class="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
+                        <i class="fas fa-robot text-indigo-600"></i>
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-none px-4 py-3 shadow-md max-w-md">
+                        <p class="text-gray-800">Hello! I'm Sophia, your AI medical assistant at RMK Medical College. How may I help you today?</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doctor Cards Container (Hidden by default) -->
+            <div id="doctorCardsContainer" class="px-6 py-4 bg-white border-t border-gray-200" style="display: none;">
+                <h4 class="text-lg font-semibold text-gray-800 mb-3">Select a Doctor:</h4>
+                <div id="doctorCards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
+
+            <!-- Time Slots Container (Hidden by default) -->
+            <div id="timeSlotsContainer" class="px-6 py-4 bg-white border-t border-gray-200" style="display: none;">
+                <h4 class="text-lg font-semibold text-gray-800 mb-3">Select a Time Slot:</h4>
+                <div id="timeSlots" class="grid grid-cols-3 md:grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="bg-white border-t border-gray-200 px-6 py-4">
+                <div class="flex items-center space-x-3">
+                    <input 
+                        type="text" 
+                        id="messageInput" 
+                        placeholder="Type your message or click the microphone..." 
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    />
+                    <button id="sendBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-full transition duration-300 flex items-center space-x-2">
+                        <i class="fas fa-paper-plane"></i>
+                        <span>Send</span>
+                    </button>
+                    <button id="micBtn" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-3 rounded-full transition duration-300">
+                        <i class="fas fa-microphone text-xl"></i>
+                    </button>
+                </div>
+                <p class="text-xs text-gray-500 mt-2 text-center">Press Enter to send • Click mic for voice input</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const chatMessages = document.getElementById('chatMessages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const micBtn = document.getElementById('micBtn');
+        const voiceToggle = document.getElementById('voiceToggle');
+        const doctorCardsContainer = document.getElementById('doctorCardsContainer');
+        const doctorCards = document.getElementById('doctorCards');
+        const timeSlotsContainer = document.getElementById('timeSlotsContainer');
+        const timeSlots = document.getElementById('timeSlots');
+
+        // State
+        let recognition;
+        let isListening = false;
+        let sessionStarted = false;
+        let currentStep = 0;
+        let voiceEnabled = true;
+
+        // Initialize Speech Recognition
+        function initSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'en-US';
+
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    messageInput.value = transcript;
+                    sendMessage();
+                };
+
+                recognition.onerror = function(event) {
+                    console.error('Speech recognition error:', event.error);
+                    micBtn.innerHTML = '<i class="fas fa-microphone text-xl"></i>';
+                    micBtn.classList.remove('bg-red-600');
+                    micBtn.classList.add('bg-purple-600');
+                    isListening = false;
+                };
+
+                recognition.onend = function() {
+                    micBtn.innerHTML = '<i class="fas fa-microphone text-xl"></i>';
+                    micBtn.classList.remove('bg-red-600');
+                    micBtn.classList.add('bg-purple-600');
+                    isListening = false;
+                };
+            }
+        }
+
+        // Start Voice Session
+        async function startVoiceSession() {
+            if (!sessionStarted) {
+                try {
+                    const response = await fetch('/api/voice/start', { method: 'POST' });
+                    const data = await response.json();
+                    addMessage(data.response, 'ai');
+                    if (voiceEnabled) speakText(data.response);
+                    sessionStarted = true;
+                } catch (error) {
+                    console.error('Error starting session:', error);
+                }
+            }
+        }
+
+        // Send Message
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            // Add user message
+            addMessage(message, 'user');
+            messageInput.value = '';
+
+            // Hide any open cards
+            doctorCardsContainer.style.display = 'none';
+            timeSlotsContainer.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/voice/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    addMessage('Error: ' + data.error, 'ai');
+                } else {
+                    addMessage(data.response, 'ai');
+                    if (voiceEnabled) speakText(data.response);
+
+                    // Show doctor cards if available
+                    if (data.show_doctor_cards && data.doctors) {
+                        showDoctorCards(data.doctors);
+                    }
+
+                    // Check if completed
+                    if (data.completed) {
+                        sessionStarted = false;
+                    }
+                }
+            } catch (error) {
+                addMessage('Network error. Please try again.', 'ai');
+            }
+        }
+
+        // Add Message to Chat
+        function addMessage(text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex items-start space-x-3 message-enter ${type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = `w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${type === 'user' ? 'bg-indigo-600' : 'bg-indigo-100'}`;
+            avatar.innerHTML = `<i class="fas ${type === 'user' ? 'fa-user text-white' : 'fa-robot text-indigo-600'}"></i>`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = `rounded-2xl px-4 py-3 shadow-md max-w-md ${type === 'user' ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-gray-800 rounded-tl-none'}`;
+            bubble.innerHTML = `<p>${text}</p>`;
+            
+            messageDiv.appendChild(avatar);
+            messageDiv.appendChild(bubble);
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Show Doctor Cards
+        function showDoctorCards(doctors) {
+            doctorCards.innerHTML = '';
+            doctors.forEach(doctor => {
+                const card = document.createElement('div');
+                card.className = 'doctor-card bg-gradient-to-br from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-xl p-4 cursor-pointer transition-all duration-300 hover:border-indigo-400';
+                card.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="w-12 h-12 bg-indigo-600 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-md text-white text-xl"></i>
+                        </div>
+                        <div>
+                            <h5 class="font-semibold text-gray-800">${doctor.name}</h5>
+                            <p class="text-sm text-indigo-600">${doctor.specialty}</p>
+                        </div>
+                    </div>
+                `;
+                card.onclick = () => selectDoctor(doctor.name);
+                doctorCards.appendChild(card);
+            });
+            doctorCardsContainer.style.display = 'block';
+        }
+
+        // Select Doctor
+        async function selectDoctor(doctorName) {
+            doctorCardsContainer.style.display = 'none';
+            messageInput.value = doctorName;
+            sendMessage();
+        }
+
+        // Show Time Slots
+        function showTimeSlots() {
+            const slots = [
+                '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
+                '11:00 AM', '11:30 AM', '2:00 PM', '2:30 PM',
+                '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'
+            ];
+            
+            timeSlots.innerHTML = '';
+            slots.forEach(slot => {
+                const button = document.createElement('button');
+                button.className = 'time-slot bg-white border-2 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-50 text-gray-800 px-4 py-3 rounded-lg transition-all duration-300 font-medium';
+                button.textContent = slot;
+                button.onclick = () => selectTimeSlot(slot);
+                timeSlots.appendChild(button);
+            });
+            timeSlotsContainer.style.display = 'block';
+        }
+
+        // Select Time Slot
+        function selectTimeSlot(slot) {
+            timeSlotsContainer.style.display = 'none';
+            messageInput.value = slot;
+            sendMessage();
+        }
+
+        // Text-to-Speech
+        function speakText(text) {
+            if ('speechSynthesis' in window && voiceEnabled) {
+                speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1.1;
+                utterance.volume = 0.8;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Toggle Voice
+        voiceToggle.onclick = function() {
+            voiceEnabled = !voiceEnabled;
+            voiceToggle.innerHTML = voiceEnabled 
+                ? '<i class="fas fa-microphone mr-2"></i>Voice' 
+                : '<i class="fas fa-microphone-slash mr-2"></i>Muted';
+        };
+
+        // Mic Button
+        micBtn.onclick = function() {
+            if (!recognition) {
+                alert('Speech recognition not supported in this browser.');
+                return;
+            }
+            
+            if (isListening) {
+                recognition.stop();
+            } else {
+                recognition.start();
+                isListening = true;
+                micBtn.innerHTML = '<i class="fas fa-stop text-xl"></i>';
+                micBtn.classList.remove('bg-purple-600');
+                micBtn.classList.add('bg-red-600');
+            }
+        };
+
+        // Send Button
+        sendBtn.onclick = sendMessage;
+
+        // Enter Key
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initialize
+        window.onload = function() {
+            initSpeechRecognition();
+            startVoiceSession();
+        };
+    </script>
+</body>
+</html>

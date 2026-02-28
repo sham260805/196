@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RMK Medical - Voice Receptionist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .call-animation {
+            animation: callPulse 2s infinite;
+        }
+        
+        @keyframes callPulse {
+            0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(79, 70, 229, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+        
+        .speaking-animation {
+            animation: speaking 1.5s infinite;
+        }
+        
+        @keyframes speaking {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .voice-wave {
+            animation: wave 1s infinite;
+        }
+        
+        @keyframes wave {
+            0%, 100% { height: 20px; }
+            50% { height: 40px; }
+        }
+        
+        .listening-indicator {
+            animation: listening 2s infinite;
+        }
+        
+        @keyframes listening {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-800 min-h-screen">
+    <!-- Header -->
+    <nav class="bg-white/10 backdrop-blur-md border-b border-white/20">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-phone-alt text-white text-xl"></i>
+                <span class="text-white text-xl font-bold">RMK Medical Voice Receptionist</span>
+            </div>
+            <a href="/" class="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition duration-300">
+                <i class="fas fa-arrow-left mr-2"></i>Back to Home
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Call Interface -->
+    <div class="flex flex-col items-center justify-center min-h-screen px-4 py-8">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center">
+            <!-- Call Status -->
+            <div class="mb-6">
+                <div class="text-indigo-600 text-lg font-semibold mb-2" id="callStatus">Ready to Connect</div>
+                <div class="text-gray-500 text-sm" id="callTimer">00:00</div>
+            </div>
+            
+            <!-- Avatar/Profile -->
+            <div class="mb-6">
+                <div class="w-32 h-32 mx-auto bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center mb-4 call-animation" id="avatarContainer">
+                    <i class="fas fa-user-nurse text-white text-4xl"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-gray-800">Sophia</h3>
+                <p class="text-gray-500">AI Medical Receptionist</p>
+            </div>
+            
+            <!-- Speaking Indicator -->
+            <div class="mb-6" id="speakingIndicator" style="display: none;">
+                <div class="flex justify-center items-center space-x-1">
+                    <div class="w-2 h-6 bg-indigo-500 rounded voice-wave" style="animation-delay: 0s;"></div>
+                    <div class="w-2 h-6 bg-indigo-500 rounded voice-wave" style="animation-delay: 0.1s;"></div>
+                    <div class="w-2 h-6 bg-indigo-500 rounded voice-wave" style="animation-delay: 0.2s;"></div>
+                    <div class="w-2 h-6 bg-indigo-500 rounded voice-wave" style="animation-delay: 0.3s;"></div>
+                    <div class="w-2 h-6 bg-indigo-500 rounded voice-wave" style="animation-delay: 0.4s;"></div>
+                </div>
+                <p class="text-indigo-600 text-sm mt-2" id="speakingText">Listening...</p>
+            </div>
+            
+            <!-- Call Controls -->
+            <div class="flex justify-center space-x-4 mb-6">
+                <button id="callBtn" class="w-16 h-16 bg-green-500 hover:bg-green-600 text-white rounded-full flex items-center justify-center transition duration-300 shadow-lg">
+                    <i class="fas fa-phone text-xl"></i>
+                </button>
+                <button id="endCallBtn" class="w-16 h-16 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center transition duration-300 shadow-lg" style="display: none;">
+                    <i class="fas fa-phone-slash text-xl"></i>
+                </button>
+                <button id="muteBtn" class="w-16 h-16 bg-gray-500 hover:bg-gray-600 text-white rounded-full flex items-center justify-center transition duration-300 shadow-lg" style="display: none;">
+                    <i class="fas fa-microphone text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Conversation Display -->
+            <div class="bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto" id="conversationArea" style="display: none;">
+                <div id="conversationHistory"></div>
+            </div>
+            
+            <!-- Instructions -->
+            <div class="text-gray-500 text-sm" id="instructions">
+                <p class="mb-2"><i class="fas fa-info-circle mr-2"></i>Click the green button to start your call</p>
+                <p>Speak naturally about your appointment needs</p>
+            </div>
+        </div>
+        
+        <!-- Error Display -->
+        <div id="errorDisplay" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg max-w-md w-full" style="display: none;">
+            <div class="flex items-center">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                <span id="errorText"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const callBtn = document.getElementById('callBtn');
+        const endCallBtn = document.getElementById('endCallBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const callStatus = document.getElementById('callStatus');
+        const callTimer = document.getElementById('callTimer');
+        const avatarContainer = document.getElementById('avatarContainer');
+        const speakingIndicator = document.getElementById('speakingIndicator');
+        const speakingText = document.getElementById('speakingText');
+        const conversationArea = document.getElementById('conversationArea');
+        const conversationHistory = document.getElementById('conversationHistory');
+        const instructions = document.getElementById('instructions');
+        const errorDisplay = document.getElementById('errorDisplay');
+        const errorText = document.getElementById('errorText');
+
+        // State variables
+        let recognition;
+        let isCallActive = false;
+        let isListening = false;
+        let isMuted = false;
+        let isProcessing = false;
+        let callStartTime;
+        let timerInterval;
+        let conversationCount = 0;
+
+        // Initialize speech recognition
+        function initializeSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                
+                recognition.continuous = false;  // Changed to false for better control
+                recognition.interimResults = true;  // Show interim results
+                recognition.lang = 'en-US';
+                recognition.maxAlternatives = 1;
+
+                recognition.onstart = function() {
+                    console.log('Speech recognition started');
+                    isListening = true;
+                    showSpeakingIndicator('Listening... Speak now');
+                    avatarContainer.classList.add('speaking-animation');
+                };
+
+                recognition.onresult = function(event) {
+                    console.log('Speech recognition result received');
+                    let finalTranscript = '';
+                    
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            finalTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    
+                    if (finalTranscript.trim()) {
+                        console.log('Final transcript:', finalTranscript);
+                        recognition.stop(); // Stop listening while processing
+                        addToConversation('You', finalTranscript.trim(), 'user');
+                        sendToAPI(finalTranscript.trim());
+                    }
+                };
+
+                recognition.onerror = function(event) {
+                    console.error('Speech recognition error:', event.error);
+                    isListening = false;
+                    hideSpeakingIndicator();
+                    avatarContainer.classList.remove('speaking-animation');
+                    
+                    if (event.error === 'no-speech') {
+                        // Restart automatically for no-speech errors
+                        if (isCallActive && !isMuted) {
+                            setTimeout(() => {
+                                startListening();
+                            }, 1000);
+                        }
+                    } else if (event.error === 'network') {
+                        showError('Network error. Please check your connection.');
+                    } else if (event.error === 'not-allowed') {
+                        showError('Microphone access denied. Please allow microphone access and refresh the page.');
+                    } else {
+                        showError('Speech recognition error: ' + event.error);
+                        // Try to restart after other errors
+                        if (isCallActive && !isMuted) {
+                            setTimeout(() => {
+                                startListening();
+                            }, 2000);
+                        }
+                    }
+                };
+
+                recognition.onend = function() {
+                    console.log('Speech recognition ended');
+                    isListening = false;
+                    hideSpeakingIndicator();
+                    avatarContainer.classList.remove('speaking-animation');
+                    
+                    // Only restart if call is active, not muted, and we're not processing a response
+                    if (isCallActive && !isMuted && !isProcessing) {
+                        setTimeout(() => {
+                            startListening();
+                        }, 1000);
+                    }
+                };
+                
+                return true;
+            } else {
+                showError('Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.');
+                return false;
+            }
+        }
+
+        // Start call
+        function startCall() {
+            if (!recognition && !initializeSpeechRecognition()) {
+                return;
+            }
+
+            isCallActive = true;
+            callStartTime = Date.now();
+            
+            // Update UI
+            callStatus.textContent = 'Call Connected';
+            callBtn.style.display = 'none';
+            endCallBtn.style.display = 'inline-flex';
+            muteBtn.style.display = 'inline-flex';
+            conversationArea.style.display = 'block';
+            instructions.style.display = 'none';
+            
+            // Start timer
+            startTimer();
+            
+            // Start listening
+            startListening();
+            
+            // Add welcome message
+            setTimeout(() => {
+                const welcomeMsg = "Hello! I'm Sophia, your AI medical receptionist. How can I help you today?";
+                addToConversation('Sophia', welcomeMsg, 'ai');
+                speakResponse(welcomeMsg);
+            }, 1000);
+        }
+
+        // End call
+        function endCall() {
+            isCallActive = false;
+            isListening = false;
+            
+            if (recognition) {
+                recognition.stop();
+            }
+            
+            // Update UI
+            callStatus.textContent = 'Call Ended';
+            callBtn.style.display = 'inline-flex';
+            endCallBtn.style.display = 'none';
+            muteBtn.style.display = 'none';
+            
+            // Stop timer
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            hideSpeakingIndicator();
+            avatarContainer.classList.remove('speaking-animation');
+            
+            // Reset after 3 seconds
+            setTimeout(() => {
+                resetCall();
+            }, 3000);
+        }
+
+        // Reset call interface
+        function resetCall() {
+            callStatus.textContent = 'Ready to Connect';
+            callTimer.textContent = '00:00';
+            conversationArea.style.display = 'none';
+            instructions.style.display = 'block';
+            conversationHistory.innerHTML = '';
+            conversationCount = 0;
+        }
+
+        // Toggle mute
+        function toggleMute() {
+            isMuted = !isMuted;
+            
+            if (isMuted) {
+                if (recognition && isListening) {
+                    recognition.stop();
+                }
+                muteBtn.innerHTML = '<i class="fas fa-microphone-slash text-xl"></i>';
+                muteBtn.classList.remove('bg-gray-500', 'hover:bg-gray-600');
+                muteBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+                showSpeakingIndicator('Muted');
+            } else {
+                muteBtn.innerHTML = '<i class="fas fa-microphone text-xl"></i>';
+                muteBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                muteBtn.classList.add('bg-gray-500', 'hover:bg-gray-600');
+                startListening();
+            }
+        }
+
+        // Start listening
+        function startListening() {
+            if (recognition && isCallActive && !isMuted && !isListening && !isProcessing) {
+                try {
+                    console.log('Starting speech recognition...');
+                    recognition.start();
+                } catch (error) {
+                    console.error('Error starting recognition:', error);
+                    setTimeout(() => startListening(), 1000);
+                }
+            }
+        }
+
+        // Start timer
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                const elapsed = Date.now() - callStartTime;
+                const minutes = Math.floor(elapsed / 60000);
+                const seconds = Math.floor((elapsed % 60000) / 1000);
+                callTimer.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        // Show speaking indicator
+        function showSpeakingIndicator(text) {
+            speakingText.textContent = text;
+            speakingIndicator.style.display = 'block';
+        }
+
+        // Hide speaking indicator
+        function hideSpeakingIndicator() {
+            speakingIndicator.style.display = 'none';
+        }
+
+        // Add message to conversation
+        function addToConversation(speaker, message, type) {
+            conversationCount++;
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `mb-3 p-3 rounded-lg ${type === 'user' ? 'bg-indigo-100 ml-4' : 'bg-gray-100 mr-4'}`;
+            messageDiv.innerHTML = `
+                <div class="font-semibold text-sm ${type === 'user' ? 'text-indigo-700' : 'text-gray-700'} mb-1">${speaker}</div>
+                <div class="text-gray-800 text-sm">${message}</div>
+            `;
+            conversationHistory.appendChild(messageDiv);
+            conversationArea.scrollTop = conversationArea.scrollHeight;
+        }
+
+        // Send message to API
+        async function sendToAPI(message) {
+            isProcessing = true;
+            showSpeakingIndicator('Processing...');
+
+            try {
+                const response = await fetch('/api/voice/process', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    showError('Error: ' + data.error);
+                } else {
+                    addToConversation('Sophia', data.response, 'ai');
+                    speakResponse(data.response);
+                }
+            } catch (err) {
+                showError('Network error. Please check your connection.');
+            } finally {
+                isProcessing = false;
+                // The speakResponse onend event will handle restarting the listening
+            }
+        }
+
+        // Override startCall to use the new voice session endpoint
+        function startCall() {
+            if (!recognition && !initializeSpeechRecognition()) {
+                return;
+            }
+
+            isCallActive = true;
+            callStartTime = Date.now();
+            
+            // Update UI
+            callStatus.textContent = 'Connecting...';
+            callBtn.style.display = 'none';
+            endCallBtn.style.display = 'inline-flex';
+            muteBtn.style.display = 'inline-flex';
+            conversationArea.style.display = 'block';
+            instructions.style.display = 'none';
+            
+            // Start the voice session with the server
+            fetch('/api/voice/start', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    callStatus.textContent = 'Call Connected';
+                    startTimer();
+                    addToConversation('Sophia', data.response, 'ai');
+                    speakResponse(data.response);
+                })
+                .catch(err => {
+                    showError('Failed to start voice session.');
+                    endCall();
+                });
+        }
+
+        // Text-to-speech
+        function speakResponse(text) {
+            if ('speechSynthesis' in window) {
+                // Stop any ongoing speech
+                speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1.1;
+                utterance.volume = 0.8;
+                
+                // Try to use a female voice
+                const voices = speechSynthesis.getVoices();
+                const femaleVoice = voices.find(voice => 
+                    voice.name.includes('Female') || 
+                    voice.name.includes('Zira') || 
+                    voice.name.includes('Hazel') ||
+                    voice.name.includes('Samantha')
+                );
+                if (femaleVoice) {
+                    utterance.voice = femaleVoice;
+                }
+                
+                utterance.onstart = function() {
+                    showSpeakingIndicator('Sophia is speaking...');
+                    avatarContainer.classList.add('speaking-animation');
+                };
+                
+                utterance.onend = function() {
+                    hideSpeakingIndicator();
+                    avatarContainer.classList.remove('speaking-animation');
+                    isProcessing = false;
+                    // Restart listening after AI finishes speaking
+                    if (isCallActive && !isMuted) {
+                        setTimeout(() => startListening(), 500);
+                    }
+                };
+                
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Show error
+        function showError(message) {
+            errorText.textContent = message;
+            errorDisplay.style.display = 'block';
+            setTimeout(() => {
+                errorDisplay.style.display = 'none';
+            }, 5000);
+        }
+
+        // Event listeners
+        callBtn.addEventListener('click', startCall);
+        endCallBtn.addEventListener('click', endCall);
+        muteBtn.addEventListener('click', toggleMute);
+
+        // Load voices when available
+        if ('speechSynthesis' in window) {
+            speechSynthesis.onvoiceschanged = function() {
+                // Voices are now loaded
+            };
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', function() {
+            initializeSpeechRecognition();
+        });
+    </script>
+</body>
+</html>
